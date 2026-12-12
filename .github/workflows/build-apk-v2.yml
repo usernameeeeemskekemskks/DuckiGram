@@ -1,0 +1,90 @@
+name: Build APK v2
+
+on:
+  workflow_dispatch:
+    inputs:
+      ref:
+        description: "Тег или ветка исходников (нужна версия со слоем 229, например тег 12.10.1)"
+        required: true
+        default: "master"
+      server_ip:
+        description: "IP твоего сервера"
+        required: true
+        default: "2.26.49.53"
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+          submodules: recursive
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Подменить IP дата-центров
+        run: |
+          grep -rlE "149\.154\.[0-9]+\.[0-9]+" TMessagesProj/jni \
+            | xargs -r sed -i -E "s/149\.154\.[0-9]+\.[0-9]+/${{ inputs.server_ip }}/g"
+          echo "--- где теперь стоит IP:"
+          grep -rn "${{ inputs.server_ip }}" TMessagesProj/jni | head -20
+
+      - name: Подменить RSA-ключи сервера
+        run: |
+          cat > patch_keys.py <<'PY'
+          import re, glob, sys
+          KEY = """MIIBCgKCAQEAxF//0M0+/5PzgdNagTX+J+dJgr75ZCTuiG8i4x7YwmJF+jiOGCjm
+          7X7BLCaMc1+hOZYDL3+Gvle/AKykW1qouaCJMVx/H+2l8LFXLelZ2PLawTb8A7Bl
+          TqWzL3db5BugMNWziL9TuhR8In1bwKY07QVpR9in5zjAsAGLBk+mGt0DnVyMf1Xo
+          p2lLCFNmm0F4ykcAeaLCCIPbGWddliLY8xEEhI4GO2l1U3kZMwIOdOnAGJFtgUAo
+          Te+FHR6F1s9adCVZB1teL/hf9R+WmekJwygVz0MYEH7y6U49T45+/W7OF6X6g0W0
+          j1uSSrsY4qN7twxbTad9zdGZ7ys+9v+PuQIDAQAB"""
+          lines = [l.strip() for l in KEY.split("\n")]
+          lit = '"-----BEGIN RSA PUBLIC KEY-----\\n"\n'
+          lit += "".join('"%s\\n"\n' % l for l in lines)
+          lit += '"-----END RSA PUBLIC KEY-----\\n"'
+          pat = re.compile(r'"-----BEGIN RSA PUBLIC KEY-----.*?-----END RSA PUBLIC KEY-----(?:\\n)?"', re.S)
+          total = 0
+          for f in glob.glob("TMessagesProj/jni/**/*.cpp", recursive=True) + glob.glob("TMessagesProj/jni/**/*.h", recursive=True):
+              s = open(f, encoding="utf-8", errors="ignore").read()
+              new, n = pat.subn(lambda m: lit, s)
+              if n:
+                  open(f, "w", encoding="utf-8").write(new)
+                  print(f, "заменено блоков:", n)
+                  total += n
+          if total == 0:
+              print("Ключи не найдены, проверь исходники")
+              sys.exit(1)
+          PY
+          python3 patch_keys.py
+
+      - name: Заглушка google-services.json
+        run: |
+          if [ ! -f TMessagesProj_App/google-services.json ] && [ ! -f TMessagesProj/google-services.json ]; then
+            cat > TMessagesProj_App/google-services.json <<'JSON'
+          {"project_info":{"project_number":"1","project_id":"x","firebase_url":"https://x.firebaseio.com","storage_bucket":"x.appspot.com"},
+           "client":[
+             {"client_info":{"mobilesdk_app_id":"1:1:android:a","android_client_info":{"package_name":"org.telegram.messenger.web"}},"api_key":[{"current_key":"x"}]},
+             {"client_info":{"mobilesdk_app_id":"1:1:android:b","android_client_info":{"package_name":"org.telegram.messenger.beta"}},"api_key":[{"current_key":"x"}]},
+             {"client_info":{"mobilesdk_app_id":"1:1:android:c","android_client_info":{"package_name":"org.telegram.messenger"}},"api_key":[{"current_key":"x"}]}
+           ],
+           "configuration_version":"1"}
+          JSON
+          fi
+
+      - name: Сборка debug APK
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          chmod +x ./gradlew
+          ./gradlew assembleDebug --no-daemon --stacktrace
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: "**/build/outputs/apk/**/*.apk"
