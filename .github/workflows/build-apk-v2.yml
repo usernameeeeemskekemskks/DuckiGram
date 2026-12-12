@@ -32,7 +32,13 @@ jobs:
           distribution: temurin
           java-version: 17
 
+      - name: Принять лицензии Android SDK заранее
+        run: |
+          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
+          yes | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager --licenses > /dev/null 2>&1 || true
+
       - uses: android-actions/setup-android@v3
+        timeout-minutes: 10
 
       - name: Подменить IP дата-центров
         run: |
