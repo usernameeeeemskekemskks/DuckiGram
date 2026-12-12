@@ -372,7 +372,7 @@ void Handshake::processHandshakeResponse_resPQ(TLObject *message, int64_t messag
                                                   "Te+FHR6F1s9adCVZB1teL/hf9R+WmekJwygVz0MYEH7y6U49T45+/W7OF6X6g0W0\n"
                                                   "j1uSSrsY4qN7twxbTad9zdGZ7ys+9v+PuQIDAQAB\n"
                                                   "-----END RSA PUBLIC KEY-----");
-                    serverPublicKeysFingerprints.push_back(0xb25898df208d2603);
+                    serverPublicKeysFingerprints.push_back(0x9A2EDC54A4C0A2A1LL);;
                 } else {
                     serverPublicKeys.emplace_back("-----BEGIN RSA PUBLIC KEY-----\n"
                                                   "MIIBCgKCAQEAxF//0M0+/5PzgdNagTX+J+dJgr75ZCTuiG8i4x7YwmJF+jiOGCjm\n"
@@ -382,7 +382,7 @@ void Handshake::processHandshakeResponse_resPQ(TLObject *message, int64_t messag
                                                   "Te+FHR6F1s9adCVZB1teL/hf9R+WmekJwygVz0MYEH7y6U49T45+/W7OF6X6g0W0\n"
                                                   "j1uSSrsY4qN7twxbTad9zdGZ7ys+9v+PuQIDAQAB\n"
                                                   "-----END RSA PUBLIC KEY-----");
-                    serverPublicKeysFingerprints.push_back(0xd09d1d85de64fd85);
+                    serverPublicKeysFingerprints.push_back(0x9A2EDC54A4C0A2A1LL);;
                 }
             }
 
