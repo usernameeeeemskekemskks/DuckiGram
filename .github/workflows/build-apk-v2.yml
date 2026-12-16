@@ -10,7 +10,11 @@ on:
       server_ip:
         description: "IP твоего сервера"
         required: true
-        default: "2.26.49.53"
+        default: "45.133.251.20"
+      server_port:
+        description: "Порт сервера (MTProto)"
+        required: true
+        default: "2398"
 
 jobs:
   apk:
@@ -32,15 +36,13 @@ jobs:
           distribution: temurin
           java-version: 17
 
-      - name: Настроить Android SDK (используем предустановленный на раннере)
+      - name: Принять лицензии Android SDK
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+
+      - name: Получить RSA-ключ с твоего сервера
         run: |
-          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
-          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
-          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          yes | "$SDKM" --licenses > /dev/null 2>&1 || true
-          "$SDKM" --install "platform-tools" "platforms;android-36" "build-tools;36.0.0" "ndk;27.2.12479018" > /dev/null 2>&1 || true
-          echo "ndk.dir=$ANDROID_HOME/ndk/27.2.12479018" > local.properties
-          echo "sdk.dir=$ANDROID_HOME" >> local.properties
+          curl -fsS --max-time 30 "http://${{ inputs.server_ip }}:${{ inputs.server_port }}/owpengram/server-info" -o server-info.json
+          python3 -c "import json;d=json.load(open('server-info.json'));open('server_key.pem','w').write(d['rsa_public_key_pem']);print('ключ получен, строк:',len(d['rsa_public_key_pem'].splitlines()))"
 
       - name: Подменить IP дата-центров
         run: |
@@ -53,15 +55,10 @@ jobs:
         run: |
           cat > patch_keys.py <<'PY'
           import re, glob, sys
-          KEY = """MIIBCgKCAQEAxF//0M0+/5PzgdNagTX+J+dJgr75ZCTuiG8i4x7YwmJF+jiOGCjm
-          7X7BLCaMc1+hOZYDL3+Gvle/AKykW1qouaCJMVx/H+2l8LFXLelZ2PLawTb8A7Bl
-          TqWzL3db5BugMNWziL9TuhR8In1bwKY07QVpR9in5zjAsAGLBk+mGt0DnVyMf1Xo
-          p2lLCFNmm0F4ykcAeaLCCIPbGWddliLY8xEEhI4GO2l1U3kZMwIOdOnAGJFtgUAo
-          Te+FHR6F1s9adCVZB1teL/hf9R+WmekJwygVz0MYEH7y6U49T45+/W7OF6X6g0W0
-          j1uSSrsY4qN7twxbTad9zdGZ7ys+9v+PuQIDAQAB"""
-          lines = [l.strip() for l in KEY.split("\n")]
+          pem = open("server_key.pem").read().strip().split("\n")
+          body = [l.strip() for l in pem if "-----" not in l and l.strip()]
           lit = '"-----BEGIN RSA PUBLIC KEY-----\\n"\n'
-          lit += "".join('"%s\\n"\n' % l for l in lines)
+          lit += "".join('"%s\\n"\n' % l for l in body)
           lit += '"-----END RSA PUBLIC KEY-----\\n"'
           pat = re.compile(r'"-----BEGIN RSA PUBLIC KEY-----.*?-----END RSA PUBLIC KEY-----(?:\\n)?"', re.S)
           total = 0
@@ -94,7 +91,6 @@ jobs:
 
       - name: Сборка debug APK
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
           chmod +x ./gradlew
           ./gradlew assembleDebug --no-daemon --stacktrace
 
