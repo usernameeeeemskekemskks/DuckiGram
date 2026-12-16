@@ -39,10 +39,19 @@ jobs:
       - name: Принять лицензии Android SDK
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
 
-      - name: Получить RSA-ключ с твоего сервера
+      - name: Записать RSA-ключ сервера
         run: |
-          curl -fsS --max-time 30 "http://${{ inputs.server_ip }}:${{ inputs.server_port }}/owpengram/server-info" -o server-info.json
-          python3 -c "import json;d=json.load(open('server-info.json'));open('server_key.pem','w').write(d['rsa_public_key_pem']);print('ключ получен, строк:',len(d['rsa_public_key_pem'].splitlines()))"
+          cat > server_key.pem <<'KEY'
+          -----BEGIN RSA PUBLIC KEY-----
+          MIIBCgKCAQEAxlT6nUXK7D2fNuCz/4Hu8biDSgV7xLNM3aak7F2k4KOKC2ZX46S4
+          xGtpb3bEBnwn2xTgl52ciEsFhsouWDqtJCOm7Gv2lb3LyxPEwft5Qj0JCz7cd4zq
+          hRd0ZCdXp7q1JT68jmzrfvjBV4Ly3Ul5OGfW2nccH7SquQ3qOBMN7oApXcuTZ35L
+          8k6r/3TmMQIJCmxil3aUs/uCqwhgqZEJ3x1Cv0+GABO6SjXX2sHaIXoFVwnw9Xel
+          ADVW64O8+BtSN+0fh0jn4sSDcK7RIVq9Qj2CDNIFXWPpc+LWEmChdRx83sfAU+Wh
+          8qB0rPg43NBcz6VzNWF6CRY3+wzceY81BQIDAQAB
+          -----END RSA PUBLIC KEY-----
+          KEY
+          echo "ключ записан, строк: $(wc -l < server_key.pem)"
 
       - name: Подменить IP дата-центров
         run: |
